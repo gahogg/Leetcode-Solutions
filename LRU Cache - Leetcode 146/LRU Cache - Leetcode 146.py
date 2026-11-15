@@ -87,3 +87,81 @@ class LRUCache:
 # obj = LRUCache(capacity)
 # param_1 = obj.get(key)
 # obj.put(key,value)
+
+
+
+
+
+
+# Another solution that's a bit cleaner:
+class DoublyNode:
+    def __init__(self, key: int = -1, val: int = -1):
+        self.key = key  # Needed for O(1) deletion from self.cache on eviction
+        self.val = val
+        self.prev = None
+        self.next = None
+
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache: dict[int, DoublyNode] = {}
+
+        # Dummy sentinel nodes to eliminate edge-case null checks
+        self.head = DoublyNode()
+        self.tail = DoublyNode()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    # --- Doubly Linked List Helpers ---
+
+    def _remove(self, node: DoublyNode) -> None:
+        """Unlink an existing node from the list."""
+        prev_node, next_node = node.prev, node.next
+        prev_node.next = next_node
+        next_node.prev = prev_node
+
+    def _add_to_front(self, node: DoublyNode) -> None:
+        """Insert a node right after head (most recently used)."""
+        first_node = self.head.next
+        node.prev = self.head
+        node.next = first_node
+        self.head.next = node
+        first_node.prev = node
+
+    def _move_to_front(self, node: DoublyNode) -> None:
+        """Promote an existing node to most recently used."""
+        if self.head.next is node:
+            return
+        self._remove(node)
+        self._add_to_front(node)
+
+    def _evict_lru(self) -> None:
+        """Remove the least recently used node (right before tail)."""
+        lru_node = self.tail.prev
+        self._remove(lru_node)
+        del self.cache[lru_node.key]
+
+    # --- Public API ---
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+
+        node = self.cache[key]
+        self._move_to_front(node)
+        return node.val
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            node = self.cache[key]
+            node.val = value
+            self._move_to_front(node)
+            return
+
+        new_node = DoublyNode(key, value)
+        self.cache[key] = new_node
+        self._add_to_front(new_node)
+
+        if len(self.cache) > self.capacity:
+            self._evict_lru()
